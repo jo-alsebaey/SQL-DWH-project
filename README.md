@@ -80,9 +80,21 @@ Develop SQL-based analytics to deliver detailed insights into:
 
 These insights empower stakeholders with key business metrics, enabling strategic decision-making.
 
-For more details, refer to [docs/requirements.md](docs/requirements.md).
+## Silver refresh and regression testing
+
+[Bug report DWH-001](docs/qa/DWH-001.md) · [Regression suite](test/silver/README.md) · [Local test output](docs/qa/local-run.txt)
+
+A single invalid order date could previously leave the sales table empty while customer data had already changed. The [Silver loader](scripts/silver/load) now refreshes all six tables in one transaction. Invalid dates become NULL independently. A failed insert restores the previous data and raises the error to the caller.
+
+Run `EXEC silver.load_silver;` after Bronze is complete, outside any open transaction. Check [source date diagnostics](test/silver_quality_check) to trace rejected values back to the original orders.
 
 ---
 
 ## 📂 **Repository Structure**
 
+| Directory | Contents |
+| --- | --- |
+| [datasets](datasets) | CRM and ERP input files |
+| [scripts](scripts) | Database setup and Bronze, Silver and Gold SQL |
+| [test](test) | Data quality queries and reproducible Silver regression tests |
+| [docs](docs) | Project screenshots and QA evidence |

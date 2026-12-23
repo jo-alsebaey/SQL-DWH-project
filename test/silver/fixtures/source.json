@@ -1,0 +1,17 @@
+{
+  "repository": "https://github.com/jo-alsebaey/SQL-DWH-project",
+  "commit": "d014646cb6c73dd05a744e9d87e2c74c782a3711",
+  "blobs": {
+    "LICENSE": "261eeb9e9f8b2b4b0d119366dda99c6fd7d35c64",
+    "datasets/crm/cust_info.csv": "406f5cd1296a2312de68f3c5641f61522c17e032",
+    "datasets/crm/prd_info.csv": "c46da61c2c740d908781032e9e245b958a98eb1e",
+    "datasets/crm/sales_details.csv": "c4193eebf1c887f626564961e5c12bf51f0688fe",
+    "datasets/erp/CUST_AZ12.csv": "426c74b4481abbf814eb038ff4eb634d0ee8e214",
+    "datasets/erp/LOC_A101.csv": "2bdf49de09e465c12d554c54eea7ecffe20f6e34",
+    "datasets/erp/PX_CAT_G1V2.csv": "1ec3c4f73d82253b0844bedf6fe68ba4139a7f09",
+    "scripts/bronze/DDL": "202d666313e1d86804606ebf636cca20eaa5523a",
+    "scripts/silver/DDL": "fcdb581127552cac4581ae333340387054439dab",
+    "scripts/silver/load": "d694dc8d2b831485937290a48b651f04f890225a",
+    "test/silver_quality_check": "412ac9b9afa8c4e2b3c41f7f799d62f38349d3a7"
+  }
+}

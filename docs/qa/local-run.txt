@@ -1,0 +1,28 @@
+Python 3.12.16 | SQLite 3.55.0 | SQL Server NOT run
+Candidate SHA-256 b8ee8792f16c3e9029419e3274b02538d5f99fd93ba7286a990671c14402cce4
+test_dates_preserved_or_null_in_the_correct_column (__main__.SQLiteModel.test_dates_preserved_or_null_in_the_correct_column) ... ok
+test_failure_at_each_insert_and_retry (__main__.SQLiteModel.test_failure_at_each_insert_and_retry) ... ok
+test_original_invalid_date_exposes_partial_refresh_model (__main__.SQLiteModel.test_original_invalid_date_exposes_partial_refresh_model) ... ok
+test_success_and_repeatability (__main__.SQLiteModel.test_success_and_repeatability) ... ok
+test_ownership_and_error_handling (__main__.SourceChecks.test_ownership_and_error_handling) ... ok
+test_pinned_source_blobs (__main__.SourceChecks.test_pinned_source_blobs) ... ok
+test_six_insert_lists_match_silver_ddl (__main__.SourceChecks.test_six_insert_lists_match_silver_ddl) ... ok
+test_sqlcmd_includes_and_fail_fast_order (__main__.SourceChecks.test_sqlcmd_includes_and_fail_fast_order) ... ok
+test_strict_date_guards_and_style (__main__.SourceChecks.test_strict_date_guards_and_style) ... ok
+test_transaction_encloses_all_six_pairs (__main__.SourceChecks.test_transaction_encloses_all_six_pairs) ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 0.026s
+
+OK
+All six CSV Git blob IDs match d014646cb6c73dd05a744e9d87e2c74c782a3711
+sls_order_dt: 19 missing or invalid, {0: 17, 32154: 1, 5489: 1}
+sls_ship_dt: 0 missing or invalid, {}
+sls_due_dt: 0 missing or invalid, {}
+crm_cust_info        Bronze 18494 | Silver 18484 | added 0 | removed 0
+crm_prd_info         Bronze   397 | Silver   397 | added 0 | removed 0
+crm_sales_details    Bronze 60398 | Silver 60398 | added 0 | removed 0
+erp_cust_az12        Bronze 18484 | Silver 18484 | added 0 | removed 0
+erp_loc_a101         Bronze 18484 | Silver 18484 | added 0 | removed 0
+erp_px_cat_g1v2      Bronze    37 | Silver    37 | added 0 | removed 0
+PASS | SQLite old/new multiset comparison, all business columns, audit timestamps excluded.

@@ -90,6 +90,39 @@ WHERE prd_end_dt < prd_start_dt;
 -- Purpose: Validate sales data for consistency and accuracy.
 -- ====================================================================
 
+-- Show the original value before the Silver loader maps it to NULL.
+-- The existing reporting window is a separate business rule for due dates.
+SELECT s.sls_ord_num, s.sls_prd_key, d.field_name, d.raw_value,
+       CASE
+           WHEN d.raw_value IS NULL THEN 'Missing'
+           WHEN d.raw_value NOT BETWEEN 10000101 AND 99991231 THEN 'Invalid YYYYMMDD'
+           WHEN parsed.dt IS NULL THEN 'Invalid calendar date'
+           ELSE 'Outside due date reporting window'
+       END AS issue
+FROM bronze.crm_sales_details AS s
+CROSS APPLY (VALUES
+    ('sls_order_dt', s.sls_order_dt),
+    ('sls_ship_dt',  s.sls_ship_dt),
+    ('sls_due_dt',   s.sls_due_dt)
+) AS d(field_name, raw_value)
+CROSS APPLY (VALUES (TRY_CONVERT(date, CONVERT(varchar(11), d.raw_value), 112))) AS parsed(dt)
+WHERE d.raw_value IS NULL
+   OR d.raw_value NOT BETWEEN 10000101 AND 99991231
+   OR parsed.dt IS NULL
+   OR (d.field_name = 'sls_due_dt' AND d.raw_value NOT BETWEEN 19000101 AND 20500101);
+
+-- Check for Invalid Date Orders (Start Date > End Date)
+-- Expectation: No Results
+SELECT 
+    * 
+FROM silver.crm_prd_info
+WHERE prd_end_dt < prd_start_dt;
+
+-- ====================================================================
+-- Quality Check 3: 'silver.crm_sales_details'
+-- Purpose: Validate sales data for consistency and accuracy.
+-- ====================================================================
+
 -- Check for Invalid Dates (sls_due_dt)
 -- Expectation: No Invalid Dates
 SELECT 

@@ -1,26 +1,25 @@
 /*
-===============================================================================
-Stored Procedure: Load Silver Layer (Bronze -> Silver)
-===============================================================================
-Script Purpose:
-    This stored procedure performs the ETL (Extract, Transform, Load) process to 
-    populate the 'silver' schema tables from the 'bronze' schema.
-    Actions Performed:
-        - Truncates Silver tables.
-        - Inserts transformed and cleansed data from Bronze into Silver tables.
-
-Parameters:
-    None. 
-    This stored procedure does not accept any parameters or return any values.
-
-Usage Example:
-    EXEC Silver.load_silver;
-===============================================================================
+  SQL-DWH | silver.load_silver | revised for atomic refresh and date validation
+  Run EXEC silver.load_silver in a standalone session with Bronze ready.
+  All six tables commit together. Invalid integer dates become NULL.
+  SQL Server 2017+ (TRIM). The caller must not have an active transaction.
 */
-
-CREATE OR ALTER PROCEDURE silver.load_silver 
+CREATE OR ALTER PROCEDURE silver.load_silver
 AS
 BEGIN
+    SET NOCOUNT ON;
+
+    -- Reject nesting before any work. Unlike THROW, RAISERROR here leaves
+    -- caller-owned work committable even when the caller uses XACT_ABORT ON.
+    IF @@TRANCOUNT <> 0
+    BEGIN
+        RAISERROR(N'silver.load_silver requires no active transaction.', 16, 1);
+        RETURN 1;
+    END;
+
+    SET IMPLICIT_TRANSACTIONS OFF;
+    SET XACT_ABORT ON;
+
     DECLARE @start_time DATETIME, @end_time DATETIME, @batch_start_time DATETIME, @batch_end_time DATETIME; 
     BEGIN TRY
         SET @batch_start_time = GETDATE();
@@ -31,6 +30,8 @@ BEGIN
         PRINT '------------------------------------------------';
         PRINT 'Loading CRM Tables';
         PRINT '------------------------------------------------';
+
+        BEGIN TRANSACTION;
 
         -- Loading silver.crm_cust_info
         SET @start_time = GETDATE();
@@ -103,10 +104,10 @@ BEGIN
                 ELSE 'n/a'
             END AS prd_line, -- Map product line codes to descriptive values
             CAST(prd_start_dt AS DATE) AS prd_start_dt,
-            CAST(
-                LEAD(prd_start_dt) OVER (PARTITION BY prd_key ORDER BY prd_start_dt) - 1 
-                AS DATE
-            ) AS prd_end_dt -- Calculate end date as one day before the next start date
+            DATEADD(day, -1, CAST(
+                LEAD(prd_start_dt) OVER (PARTITION BY prd_key ORDER BY prd_start_dt)
+                AS date
+            )) AS prd_end_dt -- Calculate end date as one day before the next start date
         FROM bronze.crm_prd_info;
         SET @end_time = GETDATE();
         PRINT '>> Load Duration: ' + CAST(DATEDIFF(SECOND, @start_time, @end_time) AS NVARCHAR) + ' seconds';
@@ -132,17 +133,16 @@ BEGIN
             sls_ord_num,
             sls_prd_key,
             sls_cust_id,
-            CASE 
-                WHEN sls_order_dt = 0 OR LEN(sls_order_dt) != 8 THEN NULL
-                ELSE CAST(CAST(sls_order_dt AS VARCHAR) AS DATE)
+            -- INT cannot preserve leading zeroes. Accept exactly eight positive
+            -- digits, then check the calendar using ISO style 112 (YYYYMMDD).
+            CASE WHEN sls_order_dt BETWEEN 10000101 AND 99991231
+                 THEN TRY_CONVERT(date, CONVERT(varchar(11), sls_order_dt), 112)
             END AS sls_order_dt,
-            CASE 
-                WHEN sls_ship_dt = 0 OR LEN(sls_ship_dt) != 8 THEN NULL
-                ELSE CAST(CAST(sls_ship_dt AS VARCHAR) AS DATE)
+            CASE WHEN sls_ship_dt BETWEEN 10000101 AND 99991231
+                 THEN TRY_CONVERT(date, CONVERT(varchar(11), sls_ship_dt), 112)
             END AS sls_ship_dt,
-            CASE 
-                WHEN sls_due_dt = 0 OR LEN(sls_due_dt) != 8 THEN NULL
-                ELSE CAST(CAST(sls_due_dt AS VARCHAR) AS DATE)
+            CASE WHEN sls_due_dt BETWEEN 10000101 AND 99991231
+                 THEN TRY_CONVERT(date, CONVERT(varchar(11), sls_due_dt), 112)
             END AS sls_due_dt,
             CASE 
                 WHEN sls_sales IS NULL OR sls_sales <= 0 OR sls_sales != sls_quantity * ABS(sls_price) 
@@ -159,6 +159,10 @@ BEGIN
         SET @end_time = GETDATE();
         PRINT '>> Load Duration: ' + CAST(DATEDIFF(SECOND, @start_time, @end_time) AS NVARCHAR) + ' seconds';
         PRINT '>> -------------';
+
+        PRINT '------------------------------------------------';
+        PRINT 'Loading ERP Tables';
+        PRINT '------------------------------------------------';
 
         -- Loading silver.erp_cust_az12
         SET @start_time = GETDATE();
@@ -188,10 +192,6 @@ BEGIN
         SET @end_time = GETDATE();
         PRINT '>> Load Duration: ' + CAST(DATEDIFF(SECOND, @start_time, @end_time) AS NVARCHAR) + ' seconds';
         PRINT '>> -------------';
-
-        PRINT '------------------------------------------------';
-        PRINT 'Loading ERP Tables';
-        PRINT '------------------------------------------------';
 
         -- Loading silver.erp_loc_a101
         SET @start_time = GETDATE();
@@ -236,6 +236,8 @@ BEGIN
         PRINT '>> Load Duration: ' + CAST(DATEDIFF(SECOND, @start_time, @end_time) AS NVARCHAR) + ' seconds';
         PRINT '>> -------------';
 
+        COMMIT TRANSACTION;
+
         SET @batch_end_time = GETDATE();
         PRINT '==========================================';
         PRINT 'Loading Silver Layer is Completed';
@@ -244,11 +246,8 @@ BEGIN
 
     END TRY
     BEGIN CATCH
-        PRINT '==========================================';
-        PRINT 'ERROR OCCURED DURING LOADING SILVER LAYER';
-        PRINT 'Error Message: ' + ERROR_MESSAGE();
-        PRINT 'Error Number: ' + CAST(ERROR_NUMBER() AS NVARCHAR);
-        PRINT 'Error State: ' + CAST(ERROR_STATE() AS NVARCHAR);
-        PRINT '==========================================';
-    END CATCH
+        IF XACT_STATE() <> 0
+            ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH;
 END;
