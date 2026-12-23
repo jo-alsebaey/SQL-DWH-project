@@ -69,7 +69,8 @@ class SourceChecks(unittest.TestCase):
 
     def test_ownership_and_error_handling(self):
         self.assertRegex(clean(NEW),r'(?s)IF @@TRANCOUNT <> 0.*?RAISERROR.*?RETURN 1;.*?SET IMPLICIT_TRANSACTIONS OFF;\s+SET XACT_ABORT ON;.*?BEGIN TRY')
-        self.assertRegex(clean(NEW),r'BEGIN CATCH\s+IF XACT_STATE\(\) <> 0\s+ROLLBACK TRANSACTION;\s+THROW;\s+END CATCH')
+        self.assertRegex(clean(NEW),r'BEGIN CATCH\s+IF XACT_STATE\(\) <> 0\s+ROLLBACK TRANSACTION;\s+IF @restore_implicit = 1 SET IMPLICIT_TRANSACTIONS ON;\s+THROW;\s+END CATCH')
+        self.assertEqual(clean(NEW).count('IF @restore_implicit = 1 SET IMPLICIT_TRANSACTIONS ON;'), 2)
         self.assertNotIn('THROW;', clean(OLD))
 
     def test_strict_date_guards_and_style(self):

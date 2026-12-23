@@ -18,6 +18,7 @@ BEGIN
         RETURN 1;
     END;
 
+    DECLARE @restore_implicit bit = CASE WHEN (@@OPTIONS & 2) = 2 THEN 1 ELSE 0 END;
     SET IMPLICIT_TRANSACTIONS OFF;
     SET XACT_ABORT ON;
 
@@ -238,6 +239,7 @@ BEGIN
         PRINT '>> -------------';
 
         COMMIT TRANSACTION;
+        IF @restore_implicit = 1 SET IMPLICIT_TRANSACTIONS ON;
 
         SET @batch_end_time = GETDATE();
         PRINT '==========================================';
@@ -249,6 +251,7 @@ BEGIN
     BEGIN CATCH
         IF XACT_STATE() <> 0
             ROLLBACK TRANSACTION;
+        IF @restore_implicit = 1 SET IMPLICIT_TRANSACTIONS ON;
         THROW;
     END CATCH;
 END;
