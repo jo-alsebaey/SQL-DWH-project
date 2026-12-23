@@ -9,10 +9,11 @@ AS
 BEGIN
     SET NOCOUNT ON;
 
-    -- Reject nesting before any work. Unlike THROW, RAISERROR here leaves
-    -- caller-owned work committable even when the caller uses XACT_ABORT ON.
+    -- Reject nesting before any work. Limit the setting change to this
+    -- procedure so the caller can still decide what to do with its transaction.
     IF @@TRANCOUNT <> 0
     BEGIN
+        SET XACT_ABORT OFF;
         RAISERROR(N'silver.load_silver requires no active transaction.', 16, 1);
         RETURN 1;
     END;

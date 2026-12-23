@@ -183,11 +183,19 @@ END TRY
 BEGIN CATCH
     SELECT @outer=ERROR_NUMBER(), @why=ERROR_MESSAGE();
 END CATCH;
+DECLARE @outer_depth int = @@TRANCOUNT, @outer_state int = XACT_STATE();
+SELECT @outer AS guard_error, @why AS guard_message,
+       @outer_depth AS outer_depth, @outer_state AS outer_state;
 IF ISNULL(@outer,0)<>50000 OR ISNULL(@why,'') NOT LIKE '%requires no active transaction%'
-    OR @@TRANCOUNT<>1 OR XACT_STATE()<>1
-    OR NOT EXISTS (SELECT 1 FROM bronze.erp_loc_a101 WHERE cid='CALLER')
-    OR EXISTS (SELECT 1 FROM silver.erp_loc_a101 WHERE cid='CALLER')
-    THROW 51010, 'R07 nested call was accepted or damaged caller work.', 1;
+    THROW 51010, 'R07 expected the standalone execution guard.', 1;
+IF @outer_depth<>1 OR @outer_state<>1
+    THROW 51019, 'R07 caller transaction was closed or uncommittable.', 1;
+IF NOT EXISTS (SELECT 1 FROM bronze.erp_loc_a101 WHERE cid='CALLER')
+    THROW 51020, 'R07 caller work was lost.', 1;
+IF EXISTS (SELECT 1 FROM silver.erp_loc_a101 WHERE cid='CALLER')
+    THROW 51021, 'R07 loader changed Silver inside a caller transaction.', 1;
+IF (@@OPTIONS & 16384)<>16384
+    THROW 51022, 'R07 XACT_ABORT was not restored.', 1;
 ROLLBACK TRANSACTION;
 PRINT 'PASS R07 | Caller transaction rejected and left committable';
 SET XACT_ABORT OFF;
@@ -197,6 +205,9 @@ IF @@TRANCOUNT<>0 OR XACT_STATE()<>0 OR (@@OPTIONS & 2)<>2
     THROW 51011, 'R08 implicit mode leaked a transaction or setting.', 1;
 SET IMPLICIT_TRANSACTIONS OFF;
 PRINT 'PASS R08 | Session mode restored with no open transaction';
+GO
+-- Run the warehouse diagnostics against the same deliberately dirty dates.
+:r test/silver_quality_check
 GO
 -- A missing marker must never permit the final drop.
 IF DB_NAME() <> N'DWH_Silver_QA_d014646c' OR OBJECT_ID('tempdb..#cust') IS NULL

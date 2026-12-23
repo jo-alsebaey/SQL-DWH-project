@@ -111,28 +111,6 @@ WHERE d.raw_value IS NULL
    OR parsed.dt IS NULL
    OR (d.field_name = 'sls_due_dt' AND d.raw_value NOT BETWEEN 19000101 AND 20500101);
 
--- Check for Invalid Date Orders (Start Date > End Date)
--- Expectation: No Results
-SELECT 
-    * 
-FROM silver.crm_prd_info
-WHERE prd_end_dt < prd_start_dt;
-
--- ====================================================================
--- Quality Check 3: 'silver.crm_sales_details'
--- Purpose: Validate sales data for consistency and accuracy.
--- ====================================================================
-
--- Check for Invalid Dates (sls_due_dt)
--- Expectation: No Invalid Dates
-SELECT 
-    NULLIF(sls_due_dt, 0) AS sls_due_dt 
-FROM bronze.crm_sales_details
-WHERE sls_due_dt <= 0 
-    OR LEN(sls_due_dt) != 8 
-    OR sls_due_dt > 20500101 
-    OR sls_due_dt < 19000101;
-
 -- Check for Invalid Date Orders (Order Date > Shipping/Due Dates)
 -- Expectation: No Results
 SELECT 

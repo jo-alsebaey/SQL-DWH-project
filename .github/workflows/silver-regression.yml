@@ -6,6 +6,7 @@ on:
       - 'scripts/bronze/DDL'
       - 'scripts/silver/**'
       - 'test/silver/**'
+      - 'test/silver_quality_check'
       - '.github/workflows/silver-regression.yml'
   workflow_dispatch:
 
@@ -19,7 +20,7 @@ jobs:
     steps:
       - name: Preserve original dataset bytes
         run: git config --global core.autocrlf false
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
       - name: Verify SQL structure and compare all CSVs
@@ -31,7 +32,7 @@ jobs:
           sqllocaldb create SilverQA -s
           if ($LASTEXITCODE -ne 0) { throw 'LocalDB startup failed' }
           $log = Join-Path $env:RUNNER_TEMP 'silver-run.txt'
-          sqlcmd -S '(localdb)\SilverQA' -E -C -d master -b -i test/silver/regression.sql -o $log
+          sqlcmd -S '(localdb)\SilverQA' -E -C -d master -b -W -w 4096 -i test/silver/regression.sql -o $log
           $code = $LASTEXITCODE
           Get-Content $log
           if ($code -ne 0) { throw "sqlcmd failed with exit code $code" }
@@ -39,3 +40,10 @@ jobs:
           foreach ($marker in $markers) {
             if (-not (Select-String -Path $log -SimpleMatch $marker -Quiet)) { throw "Missing $marker" }
           }
+
+          foreach ($field in @('sls_order_dt', 'sls_ship_dt', 'sls_due_dt')) {
+            if (-not (Select-String -Path $log -Pattern "$field\s+[0-9]{8}\s+Invalid calendar date" -Quiet)) {
+              throw "Missing calendar diagnostic for $field"
+            }
+          }
+          Write-Output 'PASS | Invalid order, ship and due dates reported by source diagnostics'

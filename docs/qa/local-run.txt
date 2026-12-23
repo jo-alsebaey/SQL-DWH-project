@@ -1,5 +1,5 @@
 Python 3.12.16 | SQLite 3.55.0 | SQL Server NOT run
-Candidate SHA-256 b8ee8792f16c3e9029419e3274b02538d5f99fd93ba7286a990671c14402cce4
+Candidate SHA-256 c79d54858a2b7aae6c58e4a05d77b3a4ad05bb5db450312c6953f886035799c1
 test_dates_preserved_or_null_in_the_correct_column (__main__.SQLiteModel.test_dates_preserved_or_null_in_the_correct_column) ... ok
 test_failure_at_each_insert_and_retry (__main__.SQLiteModel.test_failure_at_each_insert_and_retry) ... ok
 test_original_invalid_date_exposes_partial_refresh_model (__main__.SQLiteModel.test_original_invalid_date_exposes_partial_refresh_model) ... ok
@@ -12,7 +12,7 @@ test_strict_date_guards_and_style (__main__.SourceChecks.test_strict_date_guards
 test_transaction_encloses_all_six_pairs (__main__.SourceChecks.test_transaction_encloses_all_six_pairs) ... ok
 
 ----------------------------------------------------------------------
-Ran 10 tests in 0.026s
+Ran 10 tests in 0.019s
 
 OK
 All six CSV Git blob IDs match d014646cb6c73dd05a744e9d87e2c74c782a3711
