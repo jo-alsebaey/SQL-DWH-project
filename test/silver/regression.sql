@@ -201,12 +201,15 @@ PRINT 'PASS R07 | Caller transaction rejected and left committable';
 SET XACT_ABORT OFF;
 SET IMPLICIT_TRANSACTIONS ON;
 EXEC silver.load_silver;
-DECLARE @implicit_depth int = @@TRANCOUNT, @implicit_state int = XACT_STATE(),
-        @implicit_option int = @@OPTIONS & 2;
+-- Capture depth and mode immediately. Turning implicit mode off does not
+-- commit an open transaction. Check XACT_STATE separately in explicit mode
+-- so the probe cannot start an implicit transaction of its own.
+DECLARE @implicit_depth int = @@TRANCOUNT, @implicit_option int = @@OPTIONS & 2;
 SET IMPLICIT_TRANSACTIONS OFF;
-SELECT @implicit_depth AS implicit_depth, @implicit_state AS implicit_state,
-       @implicit_option AS implicit_option;
-IF @implicit_depth<>0 OR @implicit_state<>0
+DECLARE @after_depth int = @@TRANCOUNT, @after_state int = XACT_STATE();
+SELECT @implicit_depth AS implicit_depth, @implicit_option AS implicit_option,
+       @after_depth AS after_depth, @after_state AS after_state;
+IF @implicit_depth<>0 OR @after_depth<>0 OR @after_state<>0
     THROW 51011, 'R08 transaction leaked during implicit mode.', 1;
 IF @implicit_option<>2
     THROW 51023, 'R08 implicit mode was not restored.', 1;
