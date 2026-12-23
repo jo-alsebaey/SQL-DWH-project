@@ -82,9 +82,11 @@ These insights empower stakeholders with key business metrics, enabling strategi
 
 ## Silver refresh and regression testing
 
-[Bug report DWH-001](docs/qa/DWH-001.md) · [Regression suite](test/silver/README.md) · [Local test output](docs/qa/local-run.txt)
+[Bug report DWH-001](docs/qa/DWH-001.md) · [PDF](docs/qa/DWH-001.pdf) · [Regression suite](test/silver/README.md) · [SQL Server run](https://github.com/jo-alsebaey/SQL-DWH-project/actions/runs/51367653657) · [Local test output](docs/qa/local-run.txt)
 
 A single invalid order date could previously leave the sales table empty while customer data had already changed. The [Silver loader](scripts/silver/load) now refreshes all six tables in one transaction. Invalid dates become NULL independently. A failed insert restores the previous data and raises the error to the caller.
+
+The SQL Server 2019 LocalDB suite reproduced the original failure and passed all eight regression cases. An independent SQLite comparison found no changes to business data across the six original CSVs.
 
 Run `EXEC silver.load_silver;` after Bronze is complete, outside any open transaction. Check [source date diagnostics](test/silver_quality_check) to trace rejected values back to the original orders.
 

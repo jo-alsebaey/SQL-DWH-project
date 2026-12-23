@@ -1,0 +1,24 @@
+Selected output from the SQL Server job (timestamps and unrelated lines omitted)
+https://github.com/jo-alsebaey/SQL-DWH-project/actions/runs/51367653657
+Tested commit dd93fd32c2c897828da24f4d3480ed79e41cb9dd
+
+Microsoft SQL Server 2019 (RTM-CU27-GDR) (KB5040948) - 15.0.4382.1 (X64)
+Error Message: Conversion failed when converting date and/or time from character string.
+Error Number: 241
+CONTROL | Original returned with a partial refresh.
+PASS R01 | Six-table refresh and existing transformations
+PASS R02 | Seven orders and 21 date fields under DMY
+PASS R03 | Repeat load under MDY without duplicates
+PASS R04 | Original last-table constraint error propagated to caller
+PASS R05 | All six snapshots restored, including audit columns
+PASS R06 | Corrected input committed on retry
+PASS R07 | Caller transaction rejected and left committable
+PASS R08 | Session mode restored with no open transaction
+BAD P1 sls_order_dt 20230229 Invalid calendar date
+MIX P1 sls_ship_dt 20241301 Invalid calendar date
+MIX P1 sls_due_dt 20240431 Invalid calendar date
+CAL P1 sls_order_dt 19000229 Invalid calendar date
+CAL P1 sls_ship_dt 20240001 Invalid calendar date
+CAL P1 sls_due_dt 20240200 Invalid calendar date
+SQL Server regression completed and disposable database removed.
+PASS | Invalid order, ship and due dates reported by source diagnostics
