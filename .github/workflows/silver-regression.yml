@@ -29,10 +29,21 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          sqllocaldb create SilverQA -s
-          if ($LASTEXITCODE -ne 0) { throw 'LocalDB startup failed' }
+          # Only retry startup. A test failure always fails this job.
+          $ready = $false
+          foreach ($attempt in 1..3) {
+            $name = "SilverQA$attempt"
+            $server = "(localdb)\$name"
+            sqllocaldb create $name -s
+            if ($LASTEXITCODE -eq 0) {
+              sqlcmd -S $server -E -C -b -l 15 -d master -Q "SELECT 1 AS ready"
+              if ($LASTEXITCODE -eq 0) { $ready = $true; break }
+            }
+            Start-Sleep -Seconds 3
+          }
+          if (-not $ready) { throw 'LocalDB unavailable after three startup attempts' }
           $log = Join-Path $env:RUNNER_TEMP 'silver-run.txt'
-          sqlcmd -S '(localdb)\SilverQA' -E -C -d master -b -W -w 4096 -i test/silver/regression.sql -o $log
+          sqlcmd -S $server -E -C -d master -b -W -w 4096 -i test/silver/regression.sql -o $log
           $code = $LASTEXITCODE
           Get-Content $log
           if ($code -ne 0) { throw "sqlcmd failed with exit code $code" }
