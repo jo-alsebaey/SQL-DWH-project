@@ -152,11 +152,25 @@ PRINT 'PASS R05 | All six snapshots restored, including audit columns';
 ALTER TABLE silver.erp_px_cat_g1v2 DROP CONSTRAINT CK_QA_LastTable;
 UPDATE bronze.erp_px_cat_g1v2 SET id='RETRY';
 EXEC silver.load_silver;
+-- Sample the session state outside a table-reading statement. SQL Server
+-- can open a statement transaction while evaluating an EXISTS predicate.
+DECLARE @retry_depth int = @@TRANCOUNT, @retry_state int = XACT_STATE();
+SELECT @retry_depth AS retry_trancount, @retry_state AS retry_xact_state;
+IF @retry_depth<>0 OR @retry_state<>0
+    THROW 51009, 'R06 transaction leaked after retry.', 1;
 IF NOT EXISTS (SELECT 1 FROM silver.erp_px_cat_g1v2 WHERE id='RETRY')
-    OR NOT EXISTS (SELECT 1 FROM silver.crm_cust_info WHERE cst_firstname='Changed')
-    OR NOT EXISTS (SELECT 1 FROM silver.crm_sales_details WHERE sls_ord_num='OK' AND sls_sales=15)
-    OR @@TRANCOUNT<>0 OR XACT_STATE()<>0
-    THROW 51009, 'R06 recovery after failure failed.', 1;
+    THROW 51013, 'R06 corrected category missing.', 1;
+IF NOT EXISTS (SELECT 1 FROM silver.crm_cust_info WHERE cst_id=1 AND cst_firstname='Changed')
+    THROW 51014, 'R06 customer not refreshed.', 1;
+IF NOT EXISTS (SELECT 1 FROM silver.crm_sales_details WHERE sls_ord_num='OK'
+               AND sls_sales=15 AND sls_quantity=3 AND sls_price=5)
+    THROW 51015, 'R06 sale not recomputed from quantity 3 and price 5.', 1;
+IF (SELECT COUNT(*) FROM silver.crm_prd_info WHERE prd_nm='Changed')<>2
+    THROW 51016, 'R06 product updates missing.', 1;
+IF NOT EXISTS (SELECT 1 FROM silver.erp_cust_az12 WHERE cid='C1' AND gen='Male')
+    THROW 51017, 'R06 ERP customer not refreshed.', 1;
+IF NOT EXISTS (SELECT 1 FROM silver.erp_loc_a101 WHERE cid='C1' AND cntry='United States')
+    THROW 51018, 'R06 ERP location not refreshed.', 1;
 PRINT 'PASS R06 | Corrected input committed on retry';
 GO
 SET XACT_ABORT ON;
