@@ -1,0 +1,41 @@
+name: Silver regression
+on:
+  push:
+    branches: [main, fix/atomic-silver-refresh]
+    paths:
+      - 'scripts/bronze/DDL'
+      - 'scripts/silver/**'
+      - 'test/silver/**'
+      - '.github/workflows/silver-regression.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  regression:
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - name: Preserve original dataset bytes
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Verify SQL structure and compare all CSVs
+        run: python test/silver/check_local.py --repo .
+      - name: Run SQL Server regression on an isolated LocalDB instance
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          sqllocaldb create SilverQA -s
+          if ($LASTEXITCODE -ne 0) { throw 'LocalDB startup failed' }
+          $log = Join-Path $env:RUNNER_TEMP 'silver-run.txt'
+          sqlcmd -S '(localdb)\SilverQA' -E -C -d master -b -i test/silver/regression.sql -o $log
+          $code = $LASTEXITCODE
+          Get-Content $log
+          if ($code -ne 0) { throw "sqlcmd failed with exit code $code" }
+          $markers = @('CONTROL |') + (1..8 | ForEach-Object { 'PASS R{0:00} |' -f $_ }) + @('SQL Server regression completed and disposable database removed.')
+          foreach ($marker in $markers) {
+            if (-not (Select-String -Path $log -SimpleMatch $marker -Quiet)) { throw "Missing $marker" }
+          }
